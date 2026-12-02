@@ -73,9 +73,9 @@ func cardRule(tw int, label string, st lipgloss.Style, hint string) string {
 	return line(tw+2, cKeyBg, []span{sp(" ", sDim), sp(" "+label+" ", pill)}, right)
 }
 
-// bubble draws one message as a rounded box: yours on the right, Claude's on the left, sized to its text.
+// bubble draws one message as a rounded box: yours on the right, Claude's on the left.
 func bubble(m Msg, tw int) []string {
-	maxW := max(tw-4, 18) // nearly full width; the 4 spare cells keep the left/right chat feel
+	maxW := max(tw-4, 18) // the 4 spare cells keep the left/right chat feel
 	lines := wrap(clean(m.Text), maxW-4, 9)
 	if len(lines) == 0 {
 		return nil
@@ -89,10 +89,7 @@ func bubble(m Msg, tw int) []string {
 		label += " · " + m.At.Local().Format("Jan 2 3:04 PM")
 	}
 	label += " "
-	inner := runewidth.StringWidth(label) - 2
-	for _, l := range lines {
-		inner = max(inner, runewidth.StringWidth(l))
-	}
+	inner := max(maxW-4, runewidth.StringWidth(label)-2) // one width for every bubble, so edges line up down the chat
 	bw := inner + 4
 	st := func(x lipgloss.Style) lipgloss.Style { return onBg(x, fill) }
 	lead := ""
@@ -125,21 +122,18 @@ func chat(msgs []Msg, tw int) []string {
 	return out
 }
 
-// previewTop is the card header: title (two rows), tags, folder and counts.
+// previewTop is the card header: title (up to two rows), tags, folder and counts.
 func previewTop(s *Session, tw int) []string {
 	title, tst := wrap(clean(s.Title), tw, 2), sBold
 	if len(title) == 0 {
 		title, tst = []string{"(untitled)"}, sDim
-	}
-	for len(title) < 2 {
-		title = append(title, "")
 	}
 	var out []string
 	for _, t := range title {
 		out = append(out, cardRow(tw, []span{sp(t, tst)}))
 	}
 	return append(out,
-		cardRow(tw, tags(s)),
+		cardRow(tw, tags(s, tagOpts{full: true})),
 		cardRow(tw, []span{sp(short(s.Cwd), sDim)}),
 		cardRow(tw, []span{sp(msgs(s.Msgs), sFg), sp(" · ", sDim), sp(humanSize(s.Size), sFg), sp(" · ", sDim), sp("started ", sDim), sp(s.Started.Local().Format("Mon Jan 2, 3:04 PM"), sFg)}))
 }

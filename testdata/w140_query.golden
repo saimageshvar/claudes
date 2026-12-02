@@ -1,30 +1,30 @@
-  ✦ claudes   All 9   Today 5   This week 8   Worktrees 3    ☐ Side·Hdl·Orc 0                               enter resume  esc clear / quit  
+  ✦ claudes   All 9   Today 5   This week 8   Worktrees 3    ☐ Show Side·Hdl·Orc 0                                                          
  ❯ auth tok                                                                                                                        1–1 of 1 
  ▌ ● Fix token refresh race in auth middleware          2m ago   ╭─ preview ──────────────────────────────────────────────────────────────╮ 
- ▌    chronus-api  feat/auth-refresh  wt auth-re… 48 msgs · 0B   │ Fix token refresh race in auth middleware                              │ 
-                                                                 │                                                                        │ 
+ ▌    chronus-api  feat/au…  wt auth-ref…    48 msgs ·      0B   │ Fix token refresh race in auth middleware                              │ 
                                                                  │  chronus-api  feat/auth-refresh  wt auth-refresh                       │ 
                                                                  │ ~/code/chronus-api.worktrees/auth-refresh                              │ 
                                                                  │ 48 msgs · 0B · started Wed Oct 28, 7:12 AM                             │ 
-                                                                 │  how it started                                                ↓ newer │ 
-                                                                 │       ╭ you · Oct 28 7:12 AM ────────────────────────────────────────╮ │ 
-                                                                 │       │ Users get logged out when two tabs refresh at the same time. │ │ 
-                                                                 │       │ Find out why the refresh token is reused and fix it without  │ │ 
-                                                                 │       │ changing the session cookie format.                          │ │ 
-                                                                 │       ╰──────────────────────────────────────────────────────────────╯ │ 
+                                                                 │  how it started                                          ↓ 1 more line │ 
+                                                                 │     ╭ you · Oct 28 7:12 AM ──────────────────────────────────────────╮ │ 
+                                                                 │     │ Users get logged out when two tabs refresh at the same time.   │ │ 
+                                                                 │     │ Find out why the refresh token is reused and fix it without    │ │ 
+                                                                 │     │ changing the session cookie format.                            │ │ 
+                                                                 │     ╰────────────────────────────────────────────────────────────────╯ │ 
                                                                  │                                                                        │ 
-                                                                 │ ╭ claude · Oct 28 7:12 AM ─────────────────────────────────────╮       │ 
+                                                                 │ ╭ claude · Oct 28 7:12 AM ───────────────────────────────────────╮     │ 
+                                                                 │ │ Reproduced it: both tabs call refresh() within the same tick   │     │ 
+                                                                 │ │ and the second one sends the already-rotated token. Next I     │     │ 
+                                                                 │ │ will look at how the refresh promise is cached.                │     │ 
                                                                  │  latest                                                                │ 
+                                                                 │     ╭ you · Oct 28 9:12 AM ──────────────────────────────────────────╮ │ 
+                                                                 │     │ Why does the second request still send the old token?          │ │ 
+                                                                 │     ╰────────────────────────────────────────────────────────────────╯ │ 
                                                                  │                                                                        │ 
-                                                                 │                                                                        │ 
-                                                                 │                                                                        │ 
-                                                                 │              ╭ you · Oct 28 9:12 AM ─────────────────────────────────╮ │ 
-                                                                 │              │ Why does the second request still send the old token? │ │ 
-                                                                 │              ╰───────────────────────────────────────────────────────╯ │ 
-                                                                 │                                                                        │ 
-                                                                 │ ╭ claude · Oct 28 9:12 AM ──────────────────────────────────────╮      │ 
-                                                                 │ │ The refresh promise is not shared, so two callers race. I     │      │ 
-                                                                 │ │ memoized it per session and added a regression test; all auth │      │ 
-                                                                 │ │ specs pass.                                                   │      │ 
-                                                                 │ ╰───────────────────────────────────────────────────────────────╯      │ 
+                                                                 │ ╭ claude · Oct 28 9:12 AM ───────────────────────────────────────╮     │ 
+                                                                 │ │ The refresh promise is not shared, so two callers race. I      │     │ 
+                                                                 │ │ memoized it per session and added a regression test; all auth  │     │ 
+                                                                 │ │ specs pass.                                                    │     │ 
+                                                                 │ ╰────────────────────────────────────────────────────────────────╯     │ 
                                                                  ╰────────────────────────────────────────────────────────────────────────╯ 
+  ↑↓  navigate   enter  resume   tab  filter   ctrl+s  sort: recent   ctrl+p  preview   esc  clear / quit         ● <1h   ◐ today   ○ older 

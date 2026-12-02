@@ -2,12 +2,12 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
@@ -23,20 +23,23 @@ const (
 	wideAt      = 110
 	listWW      = 62 // list column in wide mode
 	gapW        = 2
-	bodyTop     = 2 // tabs and key hints, then the search line with its page position
-	chrome      = 2
+	bodyTop     = 2 // tabs, then the search line with its page position
+	chrome      = 3 // those two rows and the footer
+	minBody     = 4
 )
 
 var tabNames = []string{"All", "Today", "This week", "Worktrees"}
-var tabCountStyle = []lipgloss.Style{sAccent, sCyan, sAmber, sPink}
+var tabCountStyle = []lipgloss.Style{sAccent, sCyan, sAccent, sAmber}
+var sortNames = []string{"recent", "size", "msgs"}
 
-type keyMap struct{ Aux, Nav, Open, Tab, Preview, Esc, Up, Down, PgUp, PgDown, ChatUp, ChatDown key.Binding }
+type keyMap struct{ Aux, Nav, Open, Tab, Sort, Preview, Esc, Up, Down, PgUp, PgDown, ChatUp, ChatDown key.Binding }
 
 var keys = keyMap{
 	Aux:      key.NewBinding(key.WithKeys("ctrl+o"), key.WithHelp("ctrl+o", "side/huddle/orchestrated")),
 	Nav:      key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑↓", "navigate")),
 	Open:     key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "resume")),
 	Tab:      key.NewBinding(key.WithKeys("tab", "shift+tab"), key.WithHelp("tab", "filter")),
+	Sort:     key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "sort")),
 	Preview:  key.NewBinding(key.WithKeys("ctrl+p"), key.WithHelp("ctrl+p", "preview")),
 	Esc:      key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear / quit")),
 	Up:       key.NewBinding(key.WithKeys("up", "ctrl+k")),
@@ -68,7 +71,8 @@ type model struct {
 	tab         int
 	base        int // sessions in the current tab
 	input       textinput.Model
-	list        list.Model
+	list        slist
+	sort        int            // index into sortNames
 	head, tail  viewport.Model // how it started (scrolls down to newer) and the latest messages (scrolls up to older)
 	pvTop       []string
 	match       viewport.Model // the matches band: transcript lines hitting the query, scrolls when they don't all fit
@@ -102,15 +106,6 @@ func newModel() *model {
 	in.Focus()
 	m := &model{input: in, head: viewport.New(0, 0), tail: viewport.New(0, 0), match: viewport.New(0, 0), showPreview: true,
 		chats: map[string][]Msg{}, chatWanted: map[string]bool{}}
-	l := list.New(nil, delegate{m}, 0, 0)
-	l.SetShowTitle(false)
-	l.SetShowStatusBar(false)
-	l.SetShowFilter(false)
-	l.SetFilteringEnabled(false)
-	l.SetShowHelp(false)
-	l.SetShowPagination(false)
-	l.DisableQuitKeybindings()
-	m.list = l
 	m.sp = spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(sPink))
 	return m
 }
@@ -121,7 +116,7 @@ func (m *model) Init() tea.Cmd {
 
 func (m *model) query() string { return strings.TrimSpace(m.input.Value()) }
 func (m *model) wide() bool    { return m.w >= wideAt && m.showPreview }
-func (m *model) bodyH() int    { return max(m.h-chrome, rowH) }
+func (m *model) bodyH() int    { return max(m.h-chrome, minBody) }
 
 func (m *model) listW() int {
 	if m.wide() {
@@ -133,7 +128,7 @@ func (m *model) listW() int {
 func (m *model) cardW() int { return m.w - 2 - listWW - gapW }
 
 func (m *model) layout() {
-	m.list.SetSize(m.listW(), max(m.bodyH()/rowH, 1)*rowH)
+	m.list.setSize(m.listW(), m.bodyH())
 	m.refreshPreview()
 }
 
@@ -169,7 +164,15 @@ func (m *model) refilter() {
 		}
 	}
 	m.base = len(base)
-	ranked := rank(base, m.query())
+	q := m.query()
+	if q == "" && m.sort != 0 {
+		by := func(s *Session) int64 { return s.Size }
+		if m.sort == 2 {
+			by = func(s *Session) int64 { return int64(s.Msgs) }
+		}
+		sort.SliceStable(base, func(i, j int) bool { return by(base[i]) > by(base[j]) })
+	}
+	ranked := rank(base, q)
 	seen := map[*Session]bool{}
 	for _, r := range ranked {
 		seen[r.s] = true
@@ -181,22 +184,62 @@ func (m *model) refilter() {
 			ranked = append(ranked, match{s: &c})
 		}
 	}
-	items := make([]list.Item, len(ranked))
+	common := ""
+	if q == "" {
+		common = commonRepo(base)
+	}
+	grouped := q == "" && m.sort == 0
+	counts := map[string]int{}
+	items := make([]item, len(ranked))
 	prev := ""
 	for i, r := range ranked {
-		it := item{match: r}
-		if lbl := dayLabel(r.s.Updated, now()); lbl != prev {
-			it.group, prev = lbl, lbl
+		it := item{match: r, hideRepo: common != "" && r.s.Repo == common}
+		if grouped {
+			lbl := dayLabel(r.s.Updated, now())
+			it.label = lbl
+			counts[lbl]++
+			if lbl != prev {
+				it.group, prev = lbl, lbl
+			}
 		}
 		items[i] = it
 	}
-	m.list.SetItems(items)
-	m.list.ResetSelected()
+	m.list.counts = counts
+	m.list.setItems(items)
 	m.refreshPreview()
 }
 
+func moreLines(arrow string, n int) string {
+	if n == 1 {
+		return arrow + " 1 more line"
+	}
+	return fmt.Sprintf("%s %d more lines", arrow, n)
+}
+
+// commonRepo is the folder that clearly dominates the listed sessions (a third or more, and over twice the next one),
+// or "": its chip would only repeat down the list.
+func commonRepo(all []*Session) string {
+	n := map[string]int{}
+	for i := range all {
+		n[all[i].Repo]++
+	}
+	best, top, second := "", 0, 0
+	for r, c := range n {
+		switch {
+		case c > top:
+			best, top, second = r, c, top
+		case c > second:
+			second = c
+		}
+	}
+	if best != "" && top*3 >= len(all) && top > 2*second {
+		return best
+	}
+	return ""
+}
+
 func (m *model) selected() *Session {
-	if it, ok := m.list.SelectedItem().(item); ok {
+	if it, ok := m.list.selected(); ok {
 		return it.s
 	}
 	return nil
@@ -258,6 +301,13 @@ func (m *model) refreshPreview() {
 			m.head.Height = max(m.head.Height, 3)
 		}
 		m.tail.Height = rows - m.head.Height
+		if m.tail.Height > len(tail) { // a short pane hands its spare rows to the other, so no gap opens between them
+			m.tail.Height = len(tail)
+			m.head.Height = min(len(head), rows-m.tail.Height)
+		} else if m.head.Height > len(head) {
+			m.head.Height = len(head)
+			m.tail.Height = min(len(tail), rows-m.head.Height)
+		}
 	case m.headOn:
 		m.head.Height = rows
 	case m.tailOn:
@@ -305,7 +355,7 @@ func (m *model) cardLines() []string {
 			label = "how it started"
 		}
 		if !m.head.AtBottom() {
-			hint = "↓ newer"
+			hint = moreLines("↓", m.head.TotalLineCount()-m.head.YOffset-m.head.Height)
 		}
 		lines = append(lines, cardRule(tw, label, sCyan, hint))
 		lines = append(lines, strings.Split(m.head.View(), "\n")...)
@@ -313,7 +363,7 @@ func (m *model) cardLines() []string {
 	if m.tailOn && m.tail.Height > 0 {
 		hint := ""
 		if !m.tail.AtTop() {
-			hint = "↑ older"
+			hint = moreLines("↑", m.tail.YOffset)
 		}
 		lines = append(lines, cardRule(tw, "latest", sPink, hint))
 		lines = append(lines, strings.Split(m.tail.View(), "\n")...)
@@ -467,23 +517,27 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.showAux = !m.showAux
 			m.refilter()
 			return m, nil
+		case key.Matches(msg, keys.Sort):
+			m.sort = (m.sort + 1) % len(sortNames)
+			m.refilter()
+			return m, nil
 		case key.Matches(msg, keys.Preview):
 			m.showPreview = !m.showPreview
 			m.layout()
 			return m, nil
 		case key.Matches(msg, keys.Up):
-			m.list.CursorUp()
+			m.list.up()
 			m.refreshPreview()
 			return m, nil
 		case key.Matches(msg, keys.Down):
-			m.list.CursorDown()
+			m.list.down()
 			m.refreshPreview()
 			return m, nil
 		case key.Matches(msg, keys.PgUp, keys.PgDown):
 			if key.Matches(msg, keys.PgUp) {
-				m.list.PrevPage()
+				m.list.pageUp()
 			} else {
-				m.list.NextPage()
+				m.list.pageDown()
 			}
 			m.refreshPreview()
 			return m, nil
@@ -501,8 +555,8 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // paneAt is the scrollable pane under card row r: matches, then how-it-started, else latest.
 // selectID moves the selection to the session with that id, if it is still listed.
 func (m *model) selectID(id string) {
-	for i, it := range m.list.Items() {
-		if it.(item).s.ID == id {
+	for i, it := range m.list.items {
+		if it.s.ID == id {
 			m.list.Select(i)
 			m.refreshPreview()
 			return
@@ -535,9 +589,9 @@ func (m *model) mouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			return m, c
 		}
 		if msg.Button == tea.MouseButtonWheelUp {
-			m.list.CursorUp()
+			m.list.up()
 		} else {
-			m.list.CursorDown()
+			m.list.down()
 		}
 		m.refreshPreview()
 	case msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || m.chosen != nil:
@@ -551,9 +605,9 @@ func (m *model) mouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			m.showAux = !m.showAux
 			m.refilter()
 		}
-	case !inCard && msg.Y >= bodyTop && msg.Y < bodyTop+m.list.Paginator.PerPage*rowH:
-		i := m.list.Paginator.Page*m.list.Paginator.PerPage + (msg.Y-bodyTop)/rowH
-		if i >= len(m.list.Items()) {
+	case !inCard && msg.Y >= bodyTop && msg.Y < bodyTop+m.list.h:
+		i := m.list.rowAt(msg.Y - bodyTop)
+		if i < 0 {
 			return m, nil
 		}
 		dbl := i == m.lastIdx && time.Since(m.lastClick) < 400*time.Millisecond
@@ -602,7 +656,7 @@ func (m *model) header() string {
 	if m.showAux {
 		box, chip = "☑", sTabOn
 	}
-	t := chip.Render(fmt.Sprintf(" %s Side·Hdl·Orc %d ", box, aux))
+	t := chip.Render(fmt.Sprintf(" %s Show Side·Hdl·Orc %d ", box, aux))
 	b.WriteString("  " + t)
 	m.auxX = [2]int{x + 2, x + 2 + lipgloss.Width(t)}
 	return ansi.Truncate(b.String(), m.w-1, "…")
@@ -625,25 +679,14 @@ func (m *model) searchLine() string {
 	return " " + lead + in + strings.Repeat(" ", max(w-lipgloss.Width(lead)-lipgloss.Width(in)-rw, 1)) + right + " "
 }
 
-// pages is the page dots and the "1–12 of 22" range of the list.
+// pages is the "1–12 of 22" range of the rows on screen.
 func (m *model) pages() []span {
-	var out []span
-	n := len(m.list.Items())
+	n := len(m.list.items)
 	if n == 0 {
-		return out
+		return nil
 	}
-	p := m.list.Paginator
-	if p.TotalPages > 1 && p.TotalPages <= 8 {
-		for i := 0; i < p.TotalPages; i++ {
-			if i == p.Page {
-				out = append(out, sp("● ", sAccent))
-			} else {
-				out = append(out, sp("○ ", sDim))
-			}
-		}
-	}
-	a := p.Page*p.PerPage + 1
-	return append(out, sp(fmt.Sprintf("%d–%d of %d", a, min(a+p.PerPage-1, n), n), sDim))
+	a := m.list.off + 1
+	return []span{sp(fmt.Sprintf("%d–%d of %d", a, a+m.list.visible()-1, n), sDim)}
 }
 
 func (m *model) listColumn() []string {
@@ -652,12 +695,12 @@ func (m *model) listColumn() []string {
 	switch {
 	case !m.loaded:
 		lines = []string{line(w, nil, []span{sp(" Loading sessions…", sDim)}, nil)}
-	case len(m.list.Items()) == 0 && m.query() != "":
+	case len(m.list.items) == 0 && m.query() != "":
 		lines = []string{line(w, nil, []span{sp(fmt.Sprintf(" No sessions match %q. Press esc to clear.", m.query()), sDim)}, nil)}
-	case len(m.list.Items()) == 0:
+	case len(m.list.items) == 0:
 		lines = []string{line(w, nil, []span{sp(" No sessions here.", sDim)}, nil)}
 	default:
-		lines = strings.Split(m.list.View(), "\n")
+		lines = strings.Split(m.list.view(), "\n")
 	}
 	if len(lines) > h {
 		lines = lines[:h]
@@ -677,9 +720,10 @@ func keycap(b key.Binding, st lipgloss.Style) []span {
 	return []span{sp(" "+h.Key+" ", st), sp(" "+h.Desc, sDim)}
 }
 
-// hints are the key caps shown at the right of the top row when there is room.
+// hints are the key caps shown in the footer when there is room.
 func (m *model) hints(caps, few bool) []span {
-	bs := []key.Binding{keys.Nav, keys.Open, keys.Tab}
+	sortB := key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "sort: "+sortNames[m.sort]))
+	bs := []key.Binding{keys.Nav, keys.Open, keys.Tab, sortB}
 	if m.w >= wideAt {
 		bs = append(bs, keys.Preview)
 	}
@@ -706,23 +750,27 @@ func (m *model) hints(caps, few bool) []span {
 	return out
 }
 
-// topRow is the tabs with the key hints right-aligned: key caps when they fit, then plain hints, then just enter and esc, else none.
-func (m *model) topRow() string {
-	tabs := m.header()
+var legend = []span{sp("●", sGreen), sp(" <1h   ", sDim), sp("◐", sCyan), sp(" today   ", sDim), sp("○", sDim), sp(" older", sDim)}
+
+// footer is the key hints with the meaning of the row dots at the right: key caps when they fit, then plain hints,
+// then just enter and esc, else the hints alone.
+func (m *model) footer() string {
+	lg, lw := fit(legend, m.w, nil)
 	for _, v := range [][2]bool{{true, false}, {false, false}, {false, true}} {
 		hints, hw := fit(m.hints(v[0], v[1]), m.w, nil)
-		if gap := m.w - 1 - lipgloss.Width(tabs) - hw - 1; gap >= 2 {
-			return tabs + strings.Repeat(" ", gap) + hints
+		if gap := m.w - 2 - hw - lw; gap >= 2 {
+			return " " + hints + strings.Repeat(" ", gap) + lg + " "
 		}
 	}
-	return tabs
+	hints, _ := fit(m.hints(false, true), m.w-2, nil)
+	return " " + hints
 }
 
 func (m *model) View() string {
 	if m.w == 0 || m.h == 0 {
 		return ""
 	}
-	out := []string{m.topRow(), m.searchLine()}
+	out := []string{m.header(), m.searchLine()}
 	left := m.listColumn()
 	if m.wide() {
 		right := strings.Split(card(m.cardLines(), m.cardW(), m.bodyH()), "\n")
@@ -733,6 +781,9 @@ func (m *model) View() string {
 		for i := range left {
 			out = append(out, " "+left[i]+" ")
 		}
+	}
+	if len(out)+1 <= m.h {
+		out = append(out, m.footer())
 	}
 	for i := range out {
 		out[i] = fit1(out[i], m.w)

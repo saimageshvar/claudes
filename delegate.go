@@ -2,47 +2,23 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 )
 
 const (
-	rowH  = 3 // header-or-blank slot + 2 text lines (query mode: 2 text lines + blank)
 	timeW = 7
+	metaW = 19 // "1877 msgs · 191.4MB", fixed so the numbers line up down the list
 )
 
 type item struct {
 	match
-	group string // day label when this row starts a group (or a page)
-}
-
-func (item) FilterValue() string { return "" }
-
-type delegate struct{ m *model }
-
-func (delegate) Height() int                         { return rowH }
-func (delegate) Spacing() int                        { return 0 }
-func (delegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
-
-func (d delegate) Render(w io.Writer, l list.Model, i int, li list.Item) {
-	it := li.(item)
-	sel := i == l.Index()
-	lines := rowLines(it, l.Width(), sel, now())
-	if d.m.query() == "" {
-		head := strings.Repeat(" ", l.Width())
-		if it.group != "" || i%max(l.Paginator.PerPage, 1) == 0 {
-			head = dayHeader(dayLabel(it.s.Updated, now()), l.Width())
-		}
-		lines = append([]string{head}, lines...)
-	} else {
-		lines = append(lines, strings.Repeat(" ", l.Width()))
-	}
-	fmt.Fprint(w, strings.Join(lines, "\n"))
+	group    string // day label when this row starts a day group
+	label    string // day label of this row; "" when the list is not grouped by day
+	hideRepo bool   // the folder chip is dropped when every row would carry the same one
 }
 
 func dayLabel(t, at time.Time) string {
@@ -59,14 +35,14 @@ func dayLabel(t, at time.Time) string {
 	return "Older"
 }
 
-func dayHeader(label string, w int) string {
-	st := map[string]lipgloss.Style{"Today": sCyan, "Yesterday": sAmber, "This week": sAccent}[label]
+func dayHeader(label string, count, w int) string {
+	st := map[string]lipgloss.Style{"Today": sCyan, "Yesterday": sAccent, "This week": sAccent}[label]
 	if label == "Older" {
 		st = sDim
 	}
-	st = st.Bold(true)
-	fill := max(w-len(label)-3, 0)
-	return line(w, nil, []span{sp(" "+label+" ", st), sp(strings.Repeat("─", fill), sRule)}, nil)
+	text := fmt.Sprintf(" %s · %d ", label, count)
+	fill := max(w-runewidth.StringWidth(text)-1, 0)
+	return line(w, nil, []span{sp(text, st.Bold(true)), sp(strings.Repeat("─", fill), sRule)}, nil)
 }
 
 func ago(t, at time.Time) string {
@@ -87,14 +63,15 @@ func ago(t, at time.Time) string {
 	return fmt.Sprintf("%dy ago", days/365)
 }
 
-func freshness(t, at time.Time) lipgloss.Style {
+// freshness is the dot of a row: glyph and colour agree with the legend in the footer.
+func freshness(t, at time.Time) (string, lipgloss.Style) {
 	switch {
 	case at.Sub(t) < time.Hour:
-		return sGreen
+		return "●", sGreen
 	case dayLabel(t, at) == "Today":
-		return sCyan
+		return "◐", sCyan
 	}
-	return sDim
+	return "○", sDim
 }
 
 func msgs(n int) string {
@@ -104,17 +81,68 @@ func msgs(n int) string {
 	return fmt.Sprintf("%d msgs", n)
 }
 
-// tags is the folder chip, branch and worktree tag shared by list rows and the preview card.
-func tags(s *Session) []span {
-	out := []span{sp(" "+s.Repo+" ", chipStyle(s.Repo))}
-	if s.Branch != "" {
-		out = append(out, sp(" ", sFg), sp(s.Branch, sBranch))
+func meta(s *Session) string {
+	return fmt.Sprintf("%9s · %7s", msgs(s.Msgs), humanSize(s.Size))
+}
+
+func trunc(s string, n int) string { return runewidth.Truncate(s, max(n, 1), "…") }
+
+// tagOpts tunes tags: the list drops the folder chip when it is the common one and the [primary] mark, and keeps
+// every tag inside budget cells so the chips never run into the numbers beside them.
+type tagOpts struct {
+	hideRepo bool
+	full     bool // the preview card: [primary] shown, branch in full colour
+	budget   int
+}
+
+func tags(s *Session, o tagOpts) []span {
+	branch, wt := s.Branch, s.Linked
+	repoW := 0
+	if !o.hideRepo {
+		repoW = runewidth.StringWidth(s.Repo) + 2
+	}
+	rest := func() int { // cells the other tags take
+		n := repoW
+		if branch != "" {
+			n += 1 + runewidth.StringWidth(branch)
+		}
+		if wt != "" {
+			n += 1 + 4 + runewidth.StringWidth(wt)
+		}
+		return n
+	}
+	if o.budget > 0 {
+		if over := rest() - o.budget; over > 0 && branch != "" {
+			branch = trunc(branch, max(runewidth.StringWidth(branch)-over, 8))
+		}
+		if over := rest() - o.budget; over > 0 && wt != "" {
+			wt = trunc(wt, max(runewidth.StringWidth(wt)-over, 6))
+		}
+	}
+	var out []span
+	if !o.hideRepo {
+		out = append(out, sp(" "+s.Repo+" ", sRepo))
+	}
+	sep := func() {
+		if len(out) > 0 {
+			out = append(out, sp(" ", sFg))
+		}
+	}
+	if branch != "" {
+		sep()
+		bst := sDim
+		if o.full {
+			bst = sFg
+		}
+		out = append(out, sp(branch, bst))
 	}
 	switch {
-	case s.Linked != "":
-		out = append(out, sp(" ", sFg), sp(" wt "+s.Linked+" ", sWt))
-	case s.Primary:
-		out = append(out, sp(" ", sFg), sp("[primary]", sDim))
+	case wt != "":
+		sep()
+		out = append(out, sp(" wt "+wt+" ", sWt))
+	case s.Primary && o.full:
+		sep()
+		out = append(out, sp("[primary]", sDim))
 	}
 	return out
 }
@@ -153,7 +181,7 @@ func rowLines(it item, w int, sel bool, at time.Time) []string {
 		bg = cSelBg
 		bar = sp("▌", sAccent)
 	}
-	fresh := freshness(s.Updated, at)
+	dot, fresh := freshness(s.Updated, at)
 	when := ago(s.Updated, at)
 	when = strings.Repeat(" ", max(timeW-len(when), 0)) + when
 
@@ -161,13 +189,17 @@ func rowLines(it item, w int, sel bool, at time.Time) []string {
 	if s.Title == "" {
 		title = []span{sp("(untitled)", sDim)}
 	}
-	l1 := append([]span{bar, sp(" ", sFg), sp("●", fresh), sp(" ", sFg)}, title...)
+	l1 := append([]span{bar, sp(" ", sFg), sp(dot, fresh), sp(" ", sFg)}, title...)
 	r1 := []span{sp(when, fresh.Bold(at.Sub(s.Updated) < time.Hour)), sp(" ", sFg)}
 
-	l2 := append([]span{bar, sp("   ", sFg)}, tags(s)...)
+	budget := w - 4 - (metaW + 1) - 2
+	if s.InTx {
+		budget -= len("  in transcript")
+	}
+	l2 := append([]span{bar, sp("   ", sFg)}, tags(s, tagOpts{hideRepo: it.hideRepo, budget: budget})...)
 	if s.InTx {
 		l2 = append(l2, sp("  ", sFg), sp("in transcript", sCyan))
 	}
-	r2 := []span{sp(msgs(s.Msgs)+" · "+humanSize(s.Size), sDim), sp(" ", sFg)}
+	r2 := []span{sp(meta(s), sDim), sp(" ", sFg)}
 	return []string{line(w, bg, l1, r1), line(w, bg, l2, r2)}
 }

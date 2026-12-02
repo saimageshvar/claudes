@@ -1,30 +1,30 @@
-  ✦ claudes   All 9   Today 5   This week 8   Worktrees 3    ☐ Side·Hdl·Orc 0   
+  ✦ claudes   All 9   Today 5   This week 8   Worktrees 3    ☐ Show Side·Hdl·O… 
  ❯ search title, folder, branch, or anything said                      1–9 of 9 
-  Today ──────────────────────────────────────────────────────────────────────  
+  Today · 5 ──────────────────────────────────────────────────────────────────  
  ▌ ● Fix token refresh race in auth middleware                          2m ago  
- ▌    chronus-api  feat/auth-refresh  wt auth-refresh             48 msgs · 0B  
-                                                                                
+ ▌    chronus-api  feat/auth-refresh  wt auth-refresh        48 msgs ·      0B  
    ● Migrate mentoring-match job to queue workers                      41m ago  
-      chronus-api  main [primary]                                112 msgs · 0B  
+      chronus-api  main                                     112 msgs ·      0B  
+   ◐ Archie chat: streaming render jank                                 1h ago  
+      chronus-web  fix/chat-stream  wt chat-stream           27 msgs ·      0B  
+   ◐ Write fuzzy-search TUI spec                                        3h ago  
+      claudes                                                19 msgs ·      0B  
+   ◐ Investigate flaky e2e: program-join.spec                           5h ago  
+      chronus-web  test/stabilize-e2e                        64 msgs ·      0B  
+  Yesterday · 2 ──────────────────────────────────────────────────────────────  
+   ○ Terraform: bump RDS to 16                                          1d ago  
+      prod  main                                             33 msgs ·      0B  
+   ○ Explain webhook retry backoff                                      1d ago  
+      chronus-api  main                                        1 msg ·      0B  
+  This week · 1 ──────────────────────────────────────────────────────────────  
+   ○ Review PR 2841: mentor availability with a deliberately very lon…  4d ago  
+      chronus-web  feat/availability-and-a-v…  wt pr-2841    41 msgs ·      0B  
+  Older · 1 ──────────────────────────────────────────────────────────────────  
+   ○ Old notes                                                          5w ago  
+      notes                                                   3 msgs ·      0B  
                                                                                 
-   ● Archie chat: streaming render jank                                 1h ago  
-      chronus-web  fix/chat-stream  wt chat-stream                27 msgs · 0B  
                                                                                 
-   ● Write fuzzy-search TUI spec                                        3h ago  
-      claudes                                                     19 msgs · 0B  
                                                                                 
-   ● Investigate flaky e2e: program-join.spec                           5h ago  
-      chronus-web  test/stabilize-e2e [primary]                   64 msgs · 0B  
-  Yesterday ──────────────────────────────────────────────────────────────────  
-   ● Terraform: bump RDS to 16                                          1d ago  
-      prod  main                                                  33 msgs · 0B  
                                                                                 
-   ● Explain webhook retry backoff                                      1d ago  
-      chronus-api  main [primary]                                   1 msg · 0B  
-  This week ──────────────────────────────────────────────────────────────────  
-   ● Review PR 2841: mentor availability with a deliberately very lon…  4d ago  
-      chronus-web  feat/availability-and-a-very-long-branch-name… 41 msgs · 0B  
-  Older ──────────────────────────────────────────────────────────────────────  
-   ● Old notes                                                          5w ago  
-      notes                                                        3 msgs · 0B  
                                                                                 
+ enter resume  esc clear / quit                       ● <1h   ◐ today   ○ older 

@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"hash/fnv"
 	"strconv"
 	"strings"
 
@@ -34,7 +33,6 @@ var (
 	sDim    = lipgloss.NewStyle().Foreground(cDim)
 	sAccent = lipgloss.NewStyle().Foreground(cAccent)
 	sPink   = lipgloss.NewStyle().Foreground(cPink)
-	sBranch = sPink.Bold(true)
 	sCyan   = lipgloss.NewStyle().Foreground(cCyan)
 	sGreen  = lipgloss.NewStyle().Foreground(cGreen)
 	sAmber  = lipgloss.NewStyle().Foreground(cAmber)
@@ -44,23 +42,9 @@ var (
 	sTabOn  = lipgloss.NewStyle().Background(cAccent).Foreground(white).Bold(true)
 	sKey    = lipgloss.NewStyle().Background(cKeyBg).Foreground(cFg).Bold(true)
 	sKeyHot = lipgloss.NewStyle().Background(cPink).Foreground(white).Bold(true)
+	sRepo   = lipgloss.NewStyle().Background(cKeyBg).Foreground(cFg).Bold(true)
 	sWt     = lipgloss.NewStyle().Background(lipgloss.Color("#FBBF24")).Foreground(lipgloss.Color("#451A03")).Bold(true)
 )
-
-var chipFills = [][2]string{
-	{"#7C3AED", "#FFFFFF"}, // violet
-	{"#22D3EE", "#083344"}, // cyan
-	{"#DB2777", "#FFFFFF"}, // pink
-	{"#FBBF24", "#451A03"}, // amber
-	{"#4ADE80", "#052E16"}, // green
-}
-
-func chipStyle(name string) lipgloss.Style {
-	h := fnv.New32a()
-	h.Write([]byte(name))
-	c := chipFills[h.Sum32()%uint32(len(chipFills))]
-	return lipgloss.NewStyle().Background(lipgloss.Color(c[0])).Foreground(lipgloss.Color(c[1])).Bold(true)
-}
 
 func init() {
 	// Box-drawing and symbol glyphs are 1 cell in every terminal we target; keep runewidth in step with lipgloss.

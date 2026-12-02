@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -116,7 +117,8 @@ func blocks(raw json.RawMessage) []block {
 
 func isHumanText(t string) bool {
 	t = strings.TrimSpace(t)
-	for _, p := range []string{"<", "[Request interrupted", "Caveat:", "Base directory for this skill:"} {
+	for _, p := range []string{"<", "[Request interrupted", "Caveat:", "Base directory for this skill:",
+		"This session is being continued from a previous conversation", "(Re-invocation of"} {
 		if strings.HasPrefix(t, p) {
 			return false
 		}
@@ -286,12 +288,13 @@ func countMsgs(path string) int {
 	}
 }
 
+// humanSize is decimal so a size under a megabyte never reads as 1017.1KB: MB with a decimal from 1MB up, whole KB below.
 func humanSize(n int64) string {
 	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1fMB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.1fKB", float64(n)/(1<<10))
+	case n >= 1_000_000:
+		return fmt.Sprintf("%.1fMB", float64(n)/1e6)
+	case n >= 1_000:
+		return fmt.Sprintf("%dKB", (n+500)/1_000)
 	}
 	return fmt.Sprintf("%dB", n)
 }
@@ -354,7 +357,7 @@ type index struct {
 
 func cachePath() string {
 	d, _ := os.UserCacheDir()
-	return filepath.Join(d, "claudes", "index-v7.json")
+	return filepath.Join(d, "claudes", "index-v8.json")
 }
 
 func keep(s *Session) bool {
@@ -637,7 +640,12 @@ func splitChat(head, tail []Msg, whole bool) (h, t []Msg) {
 	return head, tail
 }
 
+var injected = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
+
 func addUser(into *[]Msg, text string, at time.Time) {
+	if text = injected.ReplaceAllString(text, ""); strings.TrimSpace(text) == "" {
+		return
+	}
 	*into = append(*into, Msg{User: true, Text: capText(text), At: at})
 }
 
