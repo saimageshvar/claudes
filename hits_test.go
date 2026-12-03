@@ -168,3 +168,22 @@ func TestMatchesScrollSurvivesRebuild(t *testing.T) {
 		t.Errorf("matches scroll reset to %d after a rebuild", m.match.YOffset)
 	}
 }
+
+func TestTranscriptHitsIncludesTickNotes(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TICK_DIR", dir)
+	list := `{"slug":"claude-abcd1234","sessions":["abcd1234"],"entries":[{"id":"1","kind":"note","text":"Purpose: fix the Refresh Token race"},{"id":"2","kind":"todo","text":"PR 2841 opened"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "claude-abcd1234.json"), []byte(list), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := writeTranscript(t, `{"parentUuid":"a","type":"assistant","message":{"content":[{"type":"text","text":"the refresh token is shared"}]}}`)
+	s.ID = "abcd1234-0000-0000-0000-000000000000"
+	missing := Session{ID: "abcd1234-1111", Path: filepath.Join(dir, "gone.jsonl")}
+	got := transcriptHits([]Session{s, missing}, "refresh token", func() bool { return false })
+	if len(got[0]) != 2 || !got[0][0].Note || got[0][1].Note {
+		t.Errorf("want the note first, then the transcript line, got %+v", got[0])
+	}
+	if len(got[1]) != 1 || !got[1][0].Note {
+		t.Errorf("notes should match even when the transcript is unreadable, got %+v", got[1])
+	}
+}

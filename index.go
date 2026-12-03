@@ -451,13 +451,15 @@ func loadSessions() []Session {
 // be highlighted.
 type Snippet struct {
 	User           bool
+	Note           bool // from the session's tick todo list, not the transcript
 	Pre, Hit, Post string
 }
 
 const (
-	maxSnippets = 5
-	snipBefore  = 50
-	snipAfter   = 60
+	maxSnippets     = 5
+	maxNoteSnippets = 3 // of those, the most that may come from tick notes, listed first
+	snipBefore      = 50
+	snipAfter       = 60
 )
 
 func foldRunes(s string) []rune {
@@ -516,6 +518,7 @@ func transcriptHits(sessions []Session, query string, cancelled func() bool) map
 	if len(phrase) == 0 {
 		return hits
 	}
+	notes := loadNotes(notesDir())
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
@@ -525,13 +528,23 @@ func transcriptHits(sessions []Session, query string, cancelled func() bool) map
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
+			var snips []Snippet
+			if id := sessions[i].ID; len(id) >= 8 {
+				snips = noteSnippets(notes[id[:8]], phrase, maxNoteSnippets)
+			}
+			defer func() {
+				if len(snips) > 0 {
+					mu.Lock()
+					hits[i] = snips[:min(len(snips), maxSnippets)]
+					mu.Unlock()
+				}
+			}()
 			f, err := os.Open(sessions[i].Path)
 			if err != nil {
 				return
 			}
 			defer f.Close()
 			r := bufio.NewReaderSize(f, 1<<20)
-			var snips []Snippet
 			for len(snips) < maxSnippets && !cancelled() {
 				line, err := readLine(r)
 				if bytes.HasPrefix(line, []byte(`{"parentUuid"`)) && len(line) < maxLineJSON &&
@@ -541,11 +554,6 @@ func transcriptHits(sessions []Session, query string, cancelled func() bool) map
 				if err != nil {
 					break
 				}
-			}
-			if len(snips) > 0 {
-				mu.Lock()
-				hits[i] = snips[:min(len(snips), maxSnippets)]
-				mu.Unlock()
 			}
 		}()
 	}
