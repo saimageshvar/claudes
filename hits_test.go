@@ -53,7 +53,7 @@ func TestPreviewShowsMatchesBand(t *testing.T) {
 	}
 }
 
-func TestWheelOverMatchesScrollsMatchesNotHead(t *testing.T) {
+func TestWheelOverMatchesScrollsMatchesNotChat(t *testing.T) {
 	ss := fixtures()
 	m := newModel()
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
@@ -67,14 +67,14 @@ func TestWheelOverMatchesScrollsMatchesNotHead(t *testing.T) {
 	if !m.matchOn || m.match.AtBottom() {
 		t.Fatalf("want a scrollable matches band, matchOn=%v height=%d", m.matchOn, m.match.Height)
 	}
-	headAt, matchAt := m.head.YOffset, m.match.YOffset
+	paneAt, matchAt := m.pane.YOffset, m.match.YOffset
 	y := bodyTop + 1 + len(m.pvTop) + 1 // first snippet row
 	m.Update(tea.MouseMsg{X: 100, Y: y, Button: tea.MouseButtonWheelDown, Action: tea.MouseActionPress})
 	if m.match.YOffset <= matchAt {
 		t.Errorf("wheel over matches should scroll matches: offset %d -> %d", matchAt, m.match.YOffset)
 	}
-	if m.head.YOffset != headAt {
-		t.Errorf("wheel over matches must not scroll how-it-started: offset %d -> %d", headAt, m.head.YOffset)
+	if m.pane.YOffset != paneAt {
+		t.Errorf("wheel over matches must not scroll the chat: offset %d -> %d", paneAt, m.pane.YOffset)
 	}
 }
 

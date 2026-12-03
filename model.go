@@ -19,20 +19,19 @@ import (
 var now = time.Now
 
 const (
-	maxPaneMsgs = 400 // most messages either preview pane keeps
-	wideAt      = 110
-	listWW      = 62 // list column in wide mode
-	gapW        = 2
-	bodyTop     = 2 // tabs, then the search line with its page position
-	chrome      = 3 // those two rows and the footer
-	minBody     = 4
+	wideAt  = 110
+	listWW  = 62 // list column in wide mode
+	gapW    = 2
+	bodyTop = 2 // tabs, then the search line with its page position
+	chrome  = 3 // those two rows and the footer
+	minBody = 4
 )
 
 var tabNames = []string{"All", "Today", "This week", "Worktrees"}
 var tabCountStyle = []lipgloss.Style{sAccent, sCyan, sAccent, sAmber}
 var sortNames = []string{"recent", "size", "msgs"}
 
-type keyMap struct{ Aux, Nav, Open, Tab, Sort, Preview, Esc, Up, Down, PgUp, PgDown, ChatUp, ChatDown key.Binding }
+type keyMap struct{ Aux, Nav, Open, Tab, Sort, Preview, Esc, Up, Down, PgUp, PgDown, ChatUp, ChatDown, Scroll key.Binding }
 
 var keys = keyMap{
 	Aux:      key.NewBinding(key.WithKeys("ctrl+o"), key.WithHelp("ctrl+o", "side/huddle/orchestrated")),
@@ -48,6 +47,7 @@ var keys = keyMap{
 	PgDown:   key.NewBinding(key.WithKeys("pgdown")),
 	ChatUp:   key.NewBinding(key.WithKeys("shift+up")),
 	ChatDown: key.NewBinding(key.WithKeys("shift+down")),
+	Scroll:   key.NewBinding(key.WithKeys("shift+up", "shift+down"), key.WithHelp("⇧↑↓", "scroll chat")),
 }
 
 type (
@@ -73,14 +73,15 @@ type model struct {
 	input       textinput.Model
 	list        slist
 	sort        int            // index into sortNames
-	head, tail  viewport.Model // how it started (scrolls down to newer) and the latest messages (scrolls up to older)
+	pane        viewport.Model // the chat pager: the transcript's turns, opened at the latest
+	paneKey     string         // session and load state the pager was last built for, so a rebuild keeps its scroll
 	pvTop       []string
 	match       viewport.Model // the matches band: transcript lines hitting the query, scrolls when they don't all fit
 	matchOn     bool
 	matchLines  int
 	matchKey    string // session and hit count the matches pane was last built for, so a rebuild keeps its scroll
-	headOn      bool
-	tailOn      bool
+	paneOn      bool
+	paneLoaded  bool
 	chats       map[string][]Msg // full transcripts of sessions viewed, by chatKey
 	chatWanted  map[string]bool  // loads already scheduled or running
 	sp          spinner.Model
@@ -104,7 +105,7 @@ func newModel() *model {
 	in.PlaceholderStyle = sDim
 	in.TextStyle = sFg
 	in.Focus()
-	m := &model{input: in, head: viewport.New(0, 0), tail: viewport.New(0, 0), match: viewport.New(0, 0), showPreview: true,
+	m := &model{input: in, pane: viewport.New(0, 0), match: viewport.New(0, 0), showPreview: true,
 		chats: map[string][]Msg{}, chatWanted: map[string]bool{}}
 	m.sp = spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(sPink))
 	return m
@@ -247,35 +248,35 @@ func (m *model) selected() *Session {
 
 func (m *model) pvW() int { return max(m.cardW()-2, 1) }
 
-// refreshPreview rebuilds the card for the selected session and splits the rows between the matches band (when the
-// query hit its transcript) and the head and tail chat panes.
+// refreshPreview rebuilds the card for the selected session: the header, the matches band (when the query hit its
+// transcript) and the chat pager under the rest of the rows. Until the full transcript loads, the pager shows the
+// indexed first and last turns.
 func (m *model) refreshPreview() {
-	prevMatchY := m.match.YOffset
-	m.pvTop, m.matchOn, m.headOn, m.tailOn = nil, false, false, false
-	m.head.Height, m.tail.Height, m.match.Height = 0, 0, 0
+	prevMatchY, prevPaneY := m.match.YOffset, m.pane.YOffset
+	m.pvTop, m.matchOn, m.paneOn = nil, false, false
+	m.pane.Height, m.match.Height = 0, 0
 	s := m.selected()
 	if s == nil {
 		return
 	}
 	w, h := m.pvW(), max(m.bodyH()-2, 1)
 	tw := w - 2
-	m.head.Width, m.tail.Width = w, w
+	m.pane.Width = w
 	m.pvTop = previewTop(s, tw)
-	headMsgs, tailMsgs := s.Head, s.Tail
-	if all, ok := m.chats[chatKey(s)]; ok {
-		headMsgs, tailMsgs = all[:min(len(all), maxPaneMsgs)], nil
-		if len(all) > shortChat {
-			tailMsgs = all[max(len(all)-maxPaneMsgs, 0):]
-		}
+
+	var msgs []Msg
+	all, loaded := m.chats[chatKey(s)]
+	if loaded {
+		msgs = all
+	} else {
+		msgs = append(append(msgs, s.Head...), s.Tail...)
 	}
-	head, tail := chat(headMsgs, tw), chat(tailMsgs, tw)
-	m.headOn, m.tailOn = len(head) > 0, len(tail) > 0
+	body := chat(msgs, tw, loaded)
+	m.paneOn, m.paneLoaded = len(body) > 0, loaded
 
 	rows := h - len(m.pvTop)
-	for _, on := range []bool{m.headOn, m.tailOn} {
-		if on {
-			rows-- // its rule
-		}
+	if m.paneOn {
+		rows-- // its rule
 	}
 	rows = max(rows, 0)
 	if snips := m.hits[s.ID]; len(snips) > 0 && rows >= 4 {
@@ -294,44 +295,20 @@ func (m *model) refreshPreview() {
 		m.matchOn, m.matchLines = true, len(snips)
 		rows -= 1 + m.match.Height
 	}
-	switch {
-	case m.headOn && m.tailOn:
-		m.head.Height = rows * 2 / 5
-		if rows >= 6 {
-			m.head.Height = max(m.head.Height, 3)
+	if m.paneOn {
+		m.pane.Height = rows
+		m.pane.SetContent(strings.Join(body, "\n"))
+		if key := fmt.Sprintf("%s|%t", chatKey(s), loaded); key == m.paneKey {
+			m.pane.SetYOffset(prevPaneY)
+		} else {
+			m.pane.GotoBottom()
+			m.paneKey = key
 		}
-		m.tail.Height = rows - m.head.Height
-		if m.tail.Height > len(tail) { // a short pane hands its spare rows to the other, so no gap opens between them
-			m.tail.Height = len(tail)
-			m.head.Height = min(len(head), rows-m.tail.Height)
-		} else if m.head.Height > len(head) {
-			m.head.Height = len(head)
-			m.tail.Height = min(len(tail), rows-m.head.Height)
-		}
-	case m.headOn:
-		m.head.Height = rows
-	case m.tailOn:
-		m.tail.Height = rows
 	}
-	blank := cardRow(tw, nil)
-	fill := func(rows []string, n int, top bool) string {
-		var gap []string
-		for i := len(rows); i < n; i++ {
-			gap = append(gap, blank)
-		}
-		if top {
-			return strings.Join(append(gap, rows...), "\n")
-		}
-		return strings.Join(append(rows, gap...), "\n")
-	}
-	m.head.SetContent(fill(head, m.head.Height, false))
-	m.tail.SetContent(fill(tail, m.tail.Height, true))
-	m.head.GotoTop()
-	m.tail.GotoBottom()
 }
 
-// cardLines is the card interior: the header, then the matches band, how-it-started and latest panes, each under its
-// rule, padded to the card's height.
+// cardLines is the card interior: the header, then the matches band and the chat pager, each under its rule, padded
+// to the card's height.
 func (m *model) cardLines() []string {
 	tw := m.pvW() - 2
 	lines := append([]string{}, m.pvTop...)
@@ -349,26 +326,22 @@ func (m *model) cardLines() []string {
 		lines = append(lines, cardRule(tw, "matches", sAmber, hint))
 		lines = append(lines, strings.Split(m.match.View(), "\n")...)
 	}
-	if m.headOn && m.head.Height > 0 {
-		label, hint := "conversation", ""
-		if m.tailOn {
-			label = "how it started"
+	if m.paneOn && m.pane.Height > 0 {
+		var hint string
+		switch {
+		case !m.paneLoaded:
+			hint = "loading…"
+		case !m.pane.AtTop() && !m.pane.AtBottom():
+			hint = fmt.Sprintf("↑↓ %d%%", int(m.pane.ScrollPercent()*100))
+		case !m.pane.AtTop():
+			hint = moreLines("↑", m.pane.YOffset)
+		case !m.pane.AtBottom():
+			hint = moreLines("↓", m.pane.TotalLineCount()-m.pane.YOffset-m.pane.Height)
 		}
-		if !m.head.AtBottom() {
-			hint = moreLines("↓", m.head.TotalLineCount()-m.head.YOffset-m.head.Height)
-		}
-		lines = append(lines, cardRule(tw, label, sCyan, hint))
-		lines = append(lines, strings.Split(m.head.View(), "\n")...)
+		lines = append(lines, cardRule(tw, "chat", sCyan, hint))
+		lines = append(lines, strings.Split(m.pane.View(), "\n")...)
 	}
-	if m.tailOn && m.tail.Height > 0 {
-		hint := ""
-		if !m.tail.AtTop() {
-			hint = moreLines("↑", m.tail.YOffset)
-		}
-		lines = append(lines, cardRule(tw, "latest", sPink, hint))
-		lines = append(lines, strings.Split(m.tail.View(), "\n")...)
-	}
-	if len(m.pvTop) > 0 && !m.headOn && !m.tailOn {
+	if len(m.pvTop) > 0 && !m.paneOn {
 		lines = append(lines, cardRow(tw, []span{sp("No chat text captured for this session.", sDim)}))
 	}
 	blank := cardRow(tw, nil)
@@ -525,6 +498,12 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.showPreview = !m.showPreview
 			m.layout()
 			return m, nil
+		case key.Matches(msg, keys.ChatUp):
+			m.pane.LineUp(3)
+			return m, nil
+		case key.Matches(msg, keys.ChatDown):
+			m.pane.LineDown(3)
+			return m, nil
 		case key.Matches(msg, keys.Up):
 			m.list.up()
 			m.refreshPreview()
@@ -552,7 +531,6 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, c
 }
 
-// paneAt is the scrollable pane under card row r: matches, then how-it-started, else latest.
 // selectID moves the selection to the session with that id, if it is still listed.
 func (m *model) selectID(id string) {
 	for i, it := range m.list.items {
@@ -564,18 +542,12 @@ func (m *model) selectID(id string) {
 	}
 }
 
+// paneAt is the scrollable pane under card row r: the matches band, else the chat pager.
 func (m *model) paneAt(r int) *viewport.Model {
-	r -= len(m.pvTop)
-	if m.matchOn && r >= 0 {
-		if r < 1+m.match.Height {
-			return &m.match
-		}
-		r -= 1 + m.match.Height
+	if r -= len(m.pvTop); m.matchOn && r >= 0 && r < 1+m.match.Height {
+		return &m.match
 	}
-	if m.headOn && r < 1+m.head.Height { // the card header counts as the first pane
-		return &m.head
-	}
-	return &m.tail
+	return &m.pane
 }
 
 func (m *model) mouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
@@ -725,7 +697,7 @@ func (m *model) hints(caps, few bool) []span {
 	sortB := key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "sort: "+sortNames[m.sort]))
 	bs := []key.Binding{keys.Nav, keys.Open, keys.Tab, sortB}
 	if m.w >= wideAt {
-		bs = append(bs, keys.Preview)
+		bs = append(bs, keys.Scroll, keys.Preview)
 	}
 	bs = append(bs, keys.Esc)
 	if few {

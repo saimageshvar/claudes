@@ -214,13 +214,13 @@ func parseSession(path string, info os.FileInfo) *Session {
 								s.FirstText = b.Text
 							}
 							s.LastPrompt = b.Text
-							addUser(into, b.Text, at)
+							addUser(into, b.Text, at, msgRunes)
 						}
 					}
 				case "assistant":
 					for _, b := range blocks(r.Message.Content) {
 						if b.Type == "text" {
-							addClaude(into, b.Text, at)
+							addClaude(into, b.Text, at, msgRunes)
 						}
 					}
 				}
@@ -607,16 +607,17 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 }
 
 const (
-	msgRunes = 360
-	keepMsgs = 14
+	msgRunes  = 360  // per message kept in the index
+	fullRunes = 2400 // per message in the pager
+	keepMsgs  = 14
 	// shortChat is the most messages a fully-read session shows in one pane instead of split head and tail panes.
 	shortChat = 8
 )
 
-func capText(t string) string {
+func capText(t string, limit int) string {
 	t = strings.TrimSpace(t)
-	if r := []rune(t); len(r) > msgRunes {
-		return string(r[:msgRunes]) + "…"
+	if r := []rune(t); len(r) > limit {
+		return string(r[:limit]) + "…"
 	}
 	return t
 }
@@ -642,23 +643,23 @@ func splitChat(head, tail []Msg, whole bool) (h, t []Msg) {
 
 var injected = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
 
-func addUser(into *[]Msg, text string, at time.Time) {
+func addUser(into *[]Msg, text string, at time.Time, limit int) {
 	if text = injected.ReplaceAllString(text, ""); strings.TrimSpace(text) == "" {
 		return
 	}
-	*into = append(*into, Msg{User: true, Text: capText(text), At: at})
+	*into = append(*into, Msg{User: true, Text: capText(text, limit), At: at})
 }
 
 // addClaude merges consecutive text blocks of one turn into a single message.
-func addClaude(into *[]Msg, text string, at time.Time) {
+func addClaude(into *[]Msg, text string, at time.Time, limit int) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
 	if n := len(*into); n > 0 && !(*into)[n-1].User {
-		(*into)[n-1].Text = capText((*into)[n-1].Text + "\n\n" + text)
+		(*into)[n-1].Text = capText((*into)[n-1].Text+"\n\n"+text, limit)
 		return
 	}
-	*into = append(*into, Msg{Text: capText(text), At: at})
+	*into = append(*into, Msg{Text: capText(text, limit), At: at})
 }
 
 // loadChat reads the whole transcript for every message, so the preview can scroll the full history.
@@ -680,13 +681,13 @@ func loadChat(path string) []Msg {
 				case rec.Type == "user" && (rec.Origin == nil || rec.Origin.Kind == "human"):
 					for _, b := range blocks(rec.Message.Content) {
 						if b.Type == "text" && isHumanText(b.Text) {
-							addUser(&msgs, b.Text, at)
+							addUser(&msgs, b.Text, at, fullRunes)
 						}
 					}
 				case rec.Type == "assistant":
 					for _, b := range blocks(rec.Message.Content) {
 						if b.Type == "text" {
-							addClaude(&msgs, b.Text, at)
+							addClaude(&msgs, b.Text, at, fullRunes)
 						}
 					}
 				}

@@ -74,9 +74,9 @@ func cardRule(tw int, label string, st lipgloss.Style, hint string) string {
 }
 
 // bubble draws one message as a rounded box: yours on the right, Claude's on the left.
-func bubble(m Msg, tw int) []string {
+func bubble(m Msg, tw int, full bool) []string {
 	maxW := max(tw-4, 18) // the 4 spare cells keep the left/right chat feel
-	lines := wrap(clean(m.Text), maxW-4, 9)
+	lines := wrap(clean(m.Text), maxW-4, map[bool]int{false: 9, true: 40}[full])
 	if len(lines) == 0 {
 		return nil
 	}
@@ -108,11 +108,11 @@ func bubble(m Msg, tw int) []string {
 	return append(out, row(sp("╰"+strings.Repeat("─", bw-2)+"╯", st(border))))
 }
 
-// chat is the bubbles of msgs one blank row apart, oldest first.
-func chat(msgs []Msg, tw int) []string {
+// chat is the bubbles of msgs one blank row apart, oldest first; full lifts the per-message line cap for the pager.
+func chat(msgs []Msg, tw int, full bool) []string {
 	var out []string
 	for _, m := range msgs {
-		if b := bubble(m, tw); len(b) > 0 {
+		if b := bubble(m, tw, full); len(b) > 0 {
 			if len(out) > 0 {
 				out = append(out, cardRow(tw, nil))
 			}

@@ -52,8 +52,8 @@ Push a tag, or run `./release.sh vX.Y.Z` locally with `gh`: it cross-builds the 
 | `ctrl+p` | show / hide the preview (wide terminals, 110+ columns) |
 | `esc` | clear the search; quit when it is already empty |
 | `ctrl+c` | quit |
-| `shift+↑` `shift+↓` | scroll the preview's "latest" chat |
-| mouse | wheel over the preview's `matches` band scrolls its lines, over the preview's top pane ("how it started") scrolls down to newer messages, over the bottom pane ("latest") scrolls up to older ones; click a row to select it, double-click to resume, click a tab to switch, wheel to scroll |
+| `shift+↑` `shift+↓` | scroll the preview's chat |
+| mouse | wheel over the preview's `matches` band scrolls its lines, over the preview's `chat` pager scrolls the transcript (it opens at the latest turn); click a row to select it, double-click to resume, click a tab to switch, wheel to scroll |
 
 ## Development
 

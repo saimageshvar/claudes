@@ -1,16 +1,16 @@
   ✦ claudes   All 9   Today 5   This week 8   Worktrees 3    ☐ Show Side·Hdl·Orc 0                            
- ❯ search title, folder, branch, or anything said                                                    1–5 of 9 
+ ❯ search title, folder, branch, or anything said                                                    1–4 of 9 
   Today · 5 ──────────────────────────────────────────────────   ╭─ preview ────────────────────────────────╮ 
  ▌ ● Fix token refresh race in auth middleware          2m ago   │ Fix token refresh race in auth           │ 
  ▌    chronus-api  feat/au…  wt auth-ref…    48 msgs ·      0B   │ middleware                               │ 
-   ● Migrate mentoring-match job to queue workers      41m ago   │  chronus-api  feat/auth-refresh  wt aut… │ 
-      chronus-api  main                     112 msgs ·      0B   │ ~/code/chronus-api.worktrees/auth-refre… │ 
-   ◐ Archie chat: streaming render jank                 1h ago   │ 48 msgs · 0B · started Wed Oct 28, 7:12… │ 
-      chronus-web  fix/cha…  wt chat-str…    27 msgs ·      0B   │  how it started          ↓ 16 more lines │ 
-   ◐ Write fuzzy-search TUI spec                        3h ago   │     ╭ you · Oct 28 7:12 AM ────────────╮ │ 
-      claudes                                19 msgs ·      0B   │  latest                   ↑ 9 more lines │ 
-   ◐ Investigate flaky e2e: program-join.spec           5h ago   │ │ added a regression test; all     │     │ 
-      chronus-web  test/stabilize-e2e        64 msgs ·      0B   │ │ auth specs pass.                 │     │ 
-                                                                 │ ╰──────────────────────────────────╯     │ 
+                                                                 │  chronus-api  feat/auth-refresh  wt aut… │ 
+   ● Migrate mentoring-match job to queue workers      41m ago   │ ~/code/chronus-api.worktrees/auth-refre… │ 
+      chronus-api  main                     112 msgs ·      0B   │ 48 msgs · 0B · started Wed Oct 28, 7:12… │ 
+                                                                 │  chat                           loading… │ 
+   ◐ Archie chat: streaming render jank                 1h ago   │ │ shared, so two callers race. I   │     │ 
+      chronus-web  fix/cha…  wt chat-str…    27 msgs ·      0B   │ │ memoized it per session and      │     │ 
+                                                                 │ │ added a regression test; all     │     │ 
+   ◐ Write fuzzy-search TUI spec                        3h ago   │ │ auth specs pass.                 │     │ 
+      claudes                                19 msgs ·      0B   │ ╰──────────────────────────────────╯     │ 
                                                                  ╰──────────────────────────────────────────╯ 
  enter resume  esc clear / quit                                                     ● <1h   ◐ today   ○ older 

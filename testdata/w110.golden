@@ -1,30 +1,30 @@
   ✦ claudes   All 9   Today 5   This week 8   Worktrees 3    ☐ Show Side·Hdl·Orc 0                            
- ❯ search title, folder, branch, or anything said                                                    1–9 of 9 
+ ❯ search title, folder, branch, or anything said                                                    1–8 of 9 
   Today · 5 ──────────────────────────────────────────────────   ╭─ preview ────────────────────────────────╮ 
  ▌ ● Fix token refresh race in auth middleware          2m ago   │ Fix token refresh race in auth           │ 
  ▌    chronus-api  feat/au…  wt auth-ref…    48 msgs ·      0B   │ middleware                               │ 
-   ● Migrate mentoring-match job to queue workers      41m ago   │  chronus-api  feat/auth-refresh  wt aut… │ 
-      chronus-api  main                     112 msgs ·      0B   │ ~/code/chronus-api.worktrees/auth-refre… │ 
-   ◐ Archie chat: streaming render jank                 1h ago   │ 48 msgs · 0B · started Wed Oct 28, 7:12… │ 
-      chronus-web  fix/cha…  wt chat-str…    27 msgs ·      0B   │  how it started          ↓ 10 more lines │ 
-   ◐ Write fuzzy-search TUI spec                        3h ago   │     ╭ you · Oct 28 7:12 AM ────────────╮ │ 
-      claudes                                19 msgs ·      0B   │     │ Users get logged out when two    │ │ 
-   ◐ Investigate flaky e2e: program-join.spec           5h ago   │     │ tabs refresh at the same time.   │ │ 
-      chronus-web  test/stabilize-e2e        64 msgs ·      0B   │     │ Find out why the refresh token   │ │ 
-  Yesterday · 2 ──────────────────────────────────────────────   │     │ is reused and fix it without     │ │ 
-   ○ Terraform: bump RDS to 16                          1d ago   │     │ changing the session cookie      │ │ 
-      prod  main                             33 msgs ·      0B   │     │ format.                          │ │ 
-   ○ Explain webhook retry backoff                      1d ago   │  latest                    ↑ 1 more line │ 
-      chronus-api  main                        1 msg ·      0B   │     │ Why does the second request      │ │ 
-  This week · 1 ──────────────────────────────────────────────   │     │ still send the old token?        │ │ 
-   ○ Review PR 2841: mentor availability with a delib…  4d ago   │     ╰──────────────────────────────────╯ │ 
-      chronus-web  feat/avai…  wt pr-2841    41 msgs ·      0B   │                                          │ 
-  Older · 1 ──────────────────────────────────────────────────   │ ╭ claude · Oct 28 9:12 AM ─────────╮     │ 
-   ○ Old notes                                          5w ago   │ │ The refresh promise is not       │     │ 
-      notes                                   3 msgs ·      0B   │ │ shared, so two callers race. I   │     │ 
-                                                                 │ │ memoized it per session and      │     │ 
-                                                                 │ │ added a regression test; all     │     │ 
-                                                                 │ │ auth specs pass.                 │     │ 
+                                                                 │  chronus-api  feat/auth-refresh  wt aut… │ 
+   ● Migrate mentoring-match job to queue workers      41m ago   │ ~/code/chronus-api.worktrees/auth-refre… │ 
+      chronus-api  main                     112 msgs ·      0B   │ 48 msgs · 0B · started Wed Oct 28, 7:12… │ 
+                                                                 │  chat                           loading… │ 
+   ◐ Archie chat: streaming render jank                 1h ago   │ │ refresh() within the same tick   │     │ 
+      chronus-web  fix/cha…  wt chat-str…    27 msgs ·      0B   │ │ and the second one sends the     │     │ 
+                                                                 │ │ already-rotated token. Next I    │     │ 
+   ◐ Write fuzzy-search TUI spec                        3h ago   │ │ will look at how the refresh     │     │ 
+      claudes                                19 msgs ·      0B   │ │ promise is cached.               │     │ 
                                                                  │ ╰──────────────────────────────────╯     │ 
+   ◐ Investigate flaky e2e: program-join.spec           5h ago   │                                          │ 
+      chronus-web  test/stabilize-e2e        64 msgs ·      0B   │     ╭ you · Oct 28 9:12 AM ────────────╮ │ 
+                                                                 │     │ Why does the second request      │ │ 
+  Yesterday · 2 ──────────────────────────────────────────────   │     │ still send the old token?        │ │ 
+   ○ Terraform: bump RDS to 16                          1d ago   │     ╰──────────────────────────────────╯ │ 
+      prod  main                             33 msgs ·      0B   │                                          │ 
+                                                                 │ ╭ claude · Oct 28 9:12 AM ─────────╮     │ 
+   ○ Explain webhook retry backoff                      1d ago   │ │ The refresh promise is not       │     │ 
+      chronus-api  main                        1 msg ·      0B   │ │ shared, so two callers race. I   │     │ 
+                                                                 │ │ memoized it per session and      │     │ 
+  This week · 1 ──────────────────────────────────────────────   │ │ added a regression test; all     │     │ 
+   ○ Review PR 2841: mentor availability with a delib…  4d ago   │ │ auth specs pass.                 │     │ 
+      chronus-web  feat/avai…  wt pr-2841    41 msgs ·      0B   │ ╰──────────────────────────────────╯     │ 
                                                                  ╰──────────────────────────────────────────╯ 
  enter resume  esc clear / quit                                                     ● <1h   ◐ today   ○ older 

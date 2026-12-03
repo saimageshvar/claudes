@@ -5,8 +5,7 @@
                                                                  │  chronus-api  feat/auth-refresh  wt auth-refresh                       │ 
                                                                  │ ~/code/chronus-api.worktrees/auth-refresh                              │ 
                                                                  │ 48 msgs · 0B · started Wed Oct 28, 7:12 AM                             │ 
-                                                                 │  how it started                                          ↓ 1 more line │ 
-                                                                 │     ╭ you · Oct 28 7:12 AM ──────────────────────────────────────────╮ │ 
+                                                                 │  chat                                                         loading… │ 
                                                                  │     │ Users get logged out when two tabs refresh at the same time.   │ │ 
                                                                  │     │ Find out why the refresh token is reused and fix it without    │ │ 
                                                                  │     │ changing the session cookie format.                            │ │ 
@@ -16,7 +15,8 @@
                                                                  │ │ Reproduced it: both tabs call refresh() within the same tick   │     │ 
                                                                  │ │ and the second one sends the already-rotated token. Next I     │     │ 
                                                                  │ │ will look at how the refresh promise is cached.                │     │ 
-                                                                 │  latest                                                                │ 
+                                                                 │ ╰────────────────────────────────────────────────────────────────╯     │ 
+                                                                 │                                                                        │ 
                                                                  │     ╭ you · Oct 28 9:12 AM ──────────────────────────────────────────╮ │ 
                                                                  │     │ Why does the second request still send the old token?          │ │ 
                                                                  │     ╰────────────────────────────────────────────────────────────────╯ │ 
@@ -27,4 +27,4 @@
                                                                  │ │ specs pass.                                                    │     │ 
                                                                  │ ╰────────────────────────────────────────────────────────────────╯     │ 
                                                                  ╰────────────────────────────────────────────────────────────────────────╯ 
-  ↑↓  navigate   enter  resume   tab  filter   ctrl+s  sort: recent   ctrl+p  preview   esc  clear / quit         ● <1h   ◐ today   ○ older 
+ ↑↓ navigate  enter resume  tab filter  ctrl+s sort: recent  ⇧↑↓ scroll chat  ctrl+p preview  esc clear / quit    ● <1h   ◐ today   ○ older 

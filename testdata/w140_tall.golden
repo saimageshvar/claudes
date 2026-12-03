@@ -3,33 +3,33 @@
   Today · 5 ──────────────────────────────────────────────────   ╭─ preview ──────────────────────────────────────────────────────────────╮ 
  ▌ ● Fix token refresh race in auth middleware          2m ago   │ Fix token refresh race in auth middleware                              │ 
  ▌    chronus-api  feat/au…  wt auth-ref…    48 msgs ·      0B   │  chronus-api  feat/auth-refresh  wt auth-refresh                       │ 
-   ● Migrate mentoring-match job to queue workers      41m ago   │ ~/code/chronus-api.worktrees/auth-refresh                              │ 
-      chronus-api  main                     112 msgs ·      0B   │ 48 msgs · 0B · started Wed Oct 28, 7:12 AM                             │ 
-   ◐ Archie chat: streaming render jank                 1h ago   │  how it started                                                        │ 
-      chronus-web  fix/cha…  wt chat-str…    27 msgs ·      0B   │     ╭ you · Oct 28 7:12 AM ──────────────────────────────────────────╮ │ 
-   ◐ Write fuzzy-search TUI spec                        3h ago   │     │ Users get logged out when two tabs refresh at the same time.   │ │ 
-      claudes                                19 msgs ·      0B   │     │ Find out why the refresh token is reused and fix it without    │ │ 
-   ◐ Investigate flaky e2e: program-join.spec           5h ago   │     │ changing the session cookie format.                            │ │ 
-      chronus-web  test/stabilize-e2e        64 msgs ·      0B   │     ╰────────────────────────────────────────────────────────────────╯ │ 
-  Yesterday · 2 ──────────────────────────────────────────────   │                                                                        │ 
-   ○ Terraform: bump RDS to 16                          1d ago   │ ╭ claude · Oct 28 7:12 AM ───────────────────────────────────────╮     │ 
-      prod  main                             33 msgs ·      0B   │ │ Reproduced it: both tabs call refresh() within the same tick   │     │ 
-   ○ Explain webhook retry backoff                      1d ago   │ │ and the second one sends the already-rotated token. Next I     │     │ 
-      chronus-api  main                        1 msg ·      0B   │ │ will look at how the refresh promise is cached.                │     │ 
-  This week · 1 ──────────────────────────────────────────────   │ ╰────────────────────────────────────────────────────────────────╯     │ 
-   ○ Review PR 2841: mentor availability with a delib…  4d ago   │  latest                                                                │ 
-      chronus-web  feat/avai…  wt pr-2841    41 msgs ·      0B   │     ╭ you · Oct 28 9:12 AM ──────────────────────────────────────────╮ │ 
-  Older · 1 ──────────────────────────────────────────────────   │     │ Why does the second request still send the old token?          │ │ 
-   ○ Old notes                                          5w ago   │     ╰────────────────────────────────────────────────────────────────╯ │ 
-      notes                                   3 msgs ·      0B   │                                                                        │ 
+                                                                 │ ~/code/chronus-api.worktrees/auth-refresh                              │ 
+   ● Migrate mentoring-match job to queue workers      41m ago   │ 48 msgs · 0B · started Wed Oct 28, 7:12 AM                             │ 
+      chronus-api  main                     112 msgs ·      0B   │  chat                                                         loading… │ 
+                                                                 │     ╭ you · Oct 28 7:12 AM ──────────────────────────────────────────╮ │ 
+   ◐ Archie chat: streaming render jank                 1h ago   │     │ Users get logged out when two tabs refresh at the same time.   │ │ 
+      chronus-web  fix/cha…  wt chat-str…    27 msgs ·      0B   │     │ Find out why the refresh token is reused and fix it without    │ │ 
+                                                                 │     │ changing the session cookie format.                            │ │ 
+   ◐ Write fuzzy-search TUI spec                        3h ago   │     ╰────────────────────────────────────────────────────────────────╯ │ 
+      claudes                                19 msgs ·      0B   │                                                                        │ 
+                                                                 │ ╭ claude · Oct 28 7:12 AM ───────────────────────────────────────╮     │ 
+   ◐ Investigate flaky e2e: program-join.spec           5h ago   │ │ Reproduced it: both tabs call refresh() within the same tick   │     │ 
+      chronus-web  test/stabilize-e2e        64 msgs ·      0B   │ │ and the second one sends the already-rotated token. Next I     │     │ 
+                                                                 │ │ will look at how the refresh promise is cached.                │     │ 
+  Yesterday · 2 ──────────────────────────────────────────────   │ ╰────────────────────────────────────────────────────────────────╯     │ 
+   ○ Terraform: bump RDS to 16                          1d ago   │                                                                        │ 
+      prod  main                             33 msgs ·      0B   │     ╭ you · Oct 28 9:12 AM ──────────────────────────────────────────╮ │ 
+                                                                 │     │ Why does the second request still send the old token?          │ │ 
+   ○ Explain webhook retry backoff                      1d ago   │     ╰────────────────────────────────────────────────────────────────╯ │ 
+      chronus-api  main                        1 msg ·      0B   │                                                                        │ 
                                                                  │ ╭ claude · Oct 28 9:12 AM ───────────────────────────────────────╮     │ 
-                                                                 │ │ The refresh promise is not shared, so two callers race. I      │     │ 
-                                                                 │ │ memoized it per session and added a regression test; all auth  │     │ 
-                                                                 │ │ specs pass.                                                    │     │ 
+  This week · 1 ──────────────────────────────────────────────   │ │ The refresh promise is not shared, so two callers race. I      │     │ 
+   ○ Review PR 2841: mentor availability with a delib…  4d ago   │ │ memoized it per session and added a regression test; all auth  │     │ 
+      chronus-web  feat/avai…  wt pr-2841    41 msgs ·      0B   │ │ specs pass.                                                    │     │ 
                                                                  │ ╰────────────────────────────────────────────────────────────────╯     │ 
-                                                                 │                                                                        │ 
-                                                                 │                                                                        │ 
-                                                                 │                                                                        │ 
+  Older · 1 ──────────────────────────────────────────────────   │                                                                        │ 
+   ○ Old notes                                          5w ago   │                                                                        │ 
+      notes                                   3 msgs ·      0B   │                                                                        │ 
                                                                  │                                                                        │ 
                                                                  │                                                                        │ 
                                                                  │                                                                        │ 
@@ -47,4 +47,4 @@
                                                                  │                                                                        │ 
                                                                  │                                                                        │ 
                                                                  ╰────────────────────────────────────────────────────────────────────────╯ 
-  ↑↓  navigate   enter  resume   tab  filter   ctrl+s  sort: recent   ctrl+p  preview   esc  clear / quit         ● <1h   ◐ today   ○ older 
+ ↑↓ navigate  enter resume  tab filter  ctrl+s sort: recent  ⇧↑↓ scroll chat  ctrl+p preview  esc clear / quit    ● <1h   ◐ today   ○ older 

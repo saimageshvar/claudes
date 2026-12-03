@@ -2,8 +2,8 @@ package main
 
 import "strings"
 
-// slist is the session list: two-line rows with a day header only where a day starts (and on the first visible row),
-// so rows have no spacer line and the height is variable.
+// slist is the session list: two-line rows, each followed by a blank spacer row, with a day header only where a day
+// starts (and on the first visible row), so the height is variable. The last row's spacer may fall off the bottom.
 type slist struct {
 	items    []item
 	counts   map[string]int
@@ -42,9 +42,9 @@ func (l *slist) down() { l.Select(l.cur + 1) }
 
 func (l *slist) height(i int, first bool) int {
 	if it := l.items[i]; it.label != "" && (it.group != "" || first) {
-		return 3
+		return 4
 	}
-	return 2
+	return 3
 }
 
 func (l *slist) span(a, b int) int {
@@ -60,7 +60,7 @@ func (l *slist) fix() {
 	if l.cur < l.off {
 		l.off = l.cur
 	}
-	for l.off < l.cur && l.span(l.off, l.cur) > l.h {
+	for l.off < l.cur && l.span(l.off, l.cur) > l.h+1 {
 		l.off++
 	}
 }
@@ -70,7 +70,7 @@ func (l *slist) visible() int {
 	used, n := 0, 0
 	for i := l.off; i < len(l.items); i++ {
 		h := l.height(i, i == l.off)
-		if used+h > l.h {
+		if used+h > l.h+1 {
 			break
 		}
 		used += h
@@ -109,10 +109,10 @@ func (l *slist) rowAt(y int) int {
 	used := 0
 	for i := l.off; i < len(l.items); i++ {
 		h := l.height(i, i == l.off)
-		if used+h > l.h {
+		if used+h > l.h+1 {
 			break
 		}
-		if y >= used+h-2 && y < used+h {
+		if y >= used+h-3 && y < used+h-1 {
 			return i
 		}
 		used += h
@@ -124,14 +124,15 @@ func (l *slist) view() string {
 	var lines []string
 	for i := l.off; i < len(l.items); i++ {
 		h := l.height(i, i == l.off)
-		if len(lines)+h > l.h {
+		if len(lines)+h > l.h+1 {
 			break
 		}
 		it := l.items[i]
-		if h == 3 {
+		if h == 4 {
 			lines = append(lines, dayHeader(it.label, l.counts[it.label], l.w))
 		}
 		lines = append(lines, rowLines(it, l.w, i == l.cur, now())...)
+		lines = append(lines, "")
 	}
 	return strings.Join(lines, "\n")
 }
