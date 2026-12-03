@@ -187,3 +187,14 @@ func TestTranscriptHitsIncludesTickNotes(t *testing.T) {
 		t.Errorf("notes should match even when the transcript is unreadable, got %+v", got[1])
 	}
 }
+
+func TestNotesDirFallsBackToClaudeSettings(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("TICK_DIR", "")
+	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
+	os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(`{"env":{"TICK_DIR":"/x/todos"}}`), 0o644)
+	if got := notesDir(); got != "/x/todos" {
+		t.Errorf("notesDir = %q, want the settings.json TICK_DIR", got)
+	}
+}

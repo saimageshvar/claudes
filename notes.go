@@ -7,9 +7,13 @@ import (
 	"strings"
 )
 
-// notesDir is where tick keeps its lists: $TICK_DIR, else the XDG data dir.
+// notesDir is where tick keeps its lists: $TICK_DIR, else the TICK_DIR Claude Code sets for its sessions (a plain
+// terminal does not have it), else the XDG data dir.
 func notesDir() string {
 	if d := os.Getenv("TICK_DIR"); d != "" {
+		return d
+	}
+	if d := claudeSettingsTickDir(); d != "" {
 		return d
 	}
 	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
@@ -63,4 +67,19 @@ func noteSnippets(texts []string, phrase []rune, max int) []Snippet {
 		}
 	}
 	return out
+}
+
+func claudeSettingsTickDir() string {
+	home, _ := os.UserHomeDir()
+	b, err := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+	if err != nil {
+		return ""
+	}
+	var cfg struct {
+		Env map[string]string `json:"env"`
+	}
+	if json.Unmarshal(b, &cfg) != nil {
+		return ""
+	}
+	return cfg.Env["TICK_DIR"]
 }
