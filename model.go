@@ -82,6 +82,8 @@ type model struct {
 	matchKey    string // session and hit count the matches pane was last built for, so a rebuild keeps its scroll
 	paneOn      bool
 	paneLoaded  bool
+	bodyKey     string           // what bodyLines was rendered for: session, load state and width
+	bodyLines   []string         // the rendered chat, kept so moving the cursor does not re-wrap a long transcript
 	chats       map[string][]Msg // full transcripts of sessions viewed, by chatKey
 	chatWanted  map[string]bool  // loads already scheduled or running
 	sp          spinner.Model
@@ -264,14 +266,17 @@ func (m *model) refreshPreview() {
 	m.pane.Width = w
 	m.pvTop = previewTop(s, tw)
 
-	var msgs []Msg
 	all, loaded := m.chats[chatKey(s)]
-	if loaded {
-		msgs = all
-	} else {
-		msgs = append(append(msgs, s.Head...), s.Tail...)
+	bk := fmt.Sprintf("%s|%t|%d", chatKey(s), loaded, tw)
+	rebuilt := bk != m.bodyKey
+	if rebuilt {
+		msgs := all
+		if !loaded {
+			msgs = append(append(msgs, s.Head...), s.Tail...)
+		}
+		m.bodyKey, m.bodyLines = bk, chat(msgs, tw, loaded)
 	}
-	body := chat(msgs, tw, loaded)
+	body := m.bodyLines
 	m.paneOn, m.paneLoaded = len(body) > 0, loaded
 
 	rows := h - len(m.pvTop)
@@ -297,7 +302,9 @@ func (m *model) refreshPreview() {
 	}
 	if m.paneOn {
 		m.pane.Height = rows
-		m.pane.SetContent(strings.Join(body, "\n"))
+		if rebuilt || m.pane.TotalLineCount() != len(body) {
+			m.pane.SetContent(strings.Join(body, "\n"))
+		}
 		if key := fmt.Sprintf("%s|%t", chatKey(s), loaded); key == m.paneKey {
 			m.pane.SetYOffset(prevPaneY)
 		} else {
