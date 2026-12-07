@@ -198,3 +198,13 @@ func TestNotesDirFallsBackToClaudeSettings(t *testing.T) {
 		t.Errorf("notesDir = %q, want the settings.json TICK_DIR", got)
 	}
 }
+
+func TestLoadNotesUsesListNameWhenSessionsMissing(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "claude-8a2dbabb.json"), []byte(`{"slug":"claude-8a2dbabb","entries":[{"text":"Org admin listing fixes [Priya]"}]}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "global.json"), []byte(`{"entries":[{"text":"unrelated"}]}`), 0o644)
+	got := loadNotes(dir)
+	if len(got["8a2dbabb"]) != 1 || len(got) != 1 {
+		t.Errorf("want the note under 8a2dbabb only, got %+v", got)
+	}
+}

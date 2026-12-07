@@ -23,7 +23,8 @@ func notesDir() string {
 	return filepath.Join(home, ".local", "share", "tick")
 }
 
-// loadNotes maps a session's first eight id characters to the text of every todo and note in the tick lists it wrote.
+// loadNotes maps a session's first eight id characters to the text of every todo and note in the tick lists it wrote;
+// a list with no sessions field is that session's own, named claude-<id8>.
 func loadNotes(dir string) map[string][]string {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	out := map[string][]string{}
@@ -38,8 +39,15 @@ func loadNotes(dir string) map[string][]string {
 				Text string `json:"text"`
 			} `json:"entries"`
 		}
-		if json.Unmarshal(b, &l) != nil || len(l.Sessions) == 0 {
+		if json.Unmarshal(b, &l) != nil {
 			continue
+		}
+		if len(l.Sessions) == 0 {
+			id, ok := strings.CutPrefix(strings.TrimSuffix(filepath.Base(f), ".json"), "claude-")
+			if !ok || len(id) != 8 {
+				continue
+			}
+			l.Sessions = []string{id}
 		}
 		var texts []string
 		for _, e := range l.Entries {
