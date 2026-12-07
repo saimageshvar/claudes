@@ -188,6 +188,18 @@ func TestTranscriptHitsIncludesTickNotes(t *testing.T) {
 	}
 }
 
+func TestLoadNotesIncludesTheListDescription(t *testing.T) {
+	dir := t.TempDir()
+	list := `{"slug":"claude-abcd1234","description":"Waiting on QA\nbefore the PR is ready","entries":[{"id":"1","kind":"note","text":"a note"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "claude-abcd1234.json"), []byte(list), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := loadNotes(dir)["abcd1234"]
+	if len(got) != 2 || got[0] != "Waiting on QA\nbefore the PR is ready" {
+		t.Errorf("want the description first, then the note, got %q", got)
+	}
+}
+
 func TestNotesDirFallsBackToClaudeSettings(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

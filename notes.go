@@ -23,7 +23,7 @@ func notesDir() string {
 	return filepath.Join(home, ".local", "share", "tick")
 }
 
-// loadNotes maps a session's first eight id characters to the text of every todo and note in its tick list, which is
+// loadNotes maps a session's first eight id characters to the list description and the text of every todo and note in its tick list, which is
 // the one named claude-<id8>.
 func loadNotes(dir string) map[string][]string {
 	files, _ := filepath.Glob(filepath.Join(dir, "claude-*.json"))
@@ -38,12 +38,16 @@ func loadNotes(dir string) map[string][]string {
 			continue
 		}
 		var l struct {
-			Entries []struct {
+			Description string `json:"description"`
+			Entries     []struct {
 				Text string `json:"text"`
 			} `json:"entries"`
 		}
 		if json.Unmarshal(b, &l) != nil {
 			continue
+		}
+		if strings.TrimSpace(l.Description) != "" {
+			out[id] = append(out[id], l.Description)
 		}
 		for _, e := range l.Entries {
 			if strings.TrimSpace(e.Text) != "" {
