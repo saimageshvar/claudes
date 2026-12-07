@@ -199,12 +199,15 @@ func TestNotesDirFallsBackToClaudeSettings(t *testing.T) {
 	}
 }
 
-func TestLoadNotesUsesListNameWhenSessionsMissing(t *testing.T) {
+func TestLoadNotesKeysByListName(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "claude-8a2dbabb.json"), []byte(`{"slug":"claude-8a2dbabb","entries":[{"text":"Org admin listing fixes [Priya]"}]}`), 0o644)
-	os.WriteFile(filepath.Join(dir, "global.json"), []byte(`{"entries":[{"text":"unrelated"}]}`), 0o644)
+	write := func(name, body string) { os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644) }
+	write("claude-8a2dbabb.json", `{"entries":[{"text":"Org admin listing fixes [Priya]"}]}`)
+	write("claude-aaaaaaaa.json", `{"sessions":["bbbbbbbb"],"entries":[{"text":"legacy"}]}`)
+	write("claude-short.json", `{"entries":[{"text":"bad name"}]}`)
+	write("global.json", `{"entries":[{"text":"unrelated"}]}`)
 	got := loadNotes(dir)
-	if len(got["8a2dbabb"]) != 1 || len(got) != 1 {
-		t.Errorf("want the note under 8a2dbabb only, got %+v", got)
+	if len(got["8a2dbabb"]) != 1 || len(got["aaaaaaaa"]) != 1 || len(got) != 2 {
+		t.Errorf("want notes under 8a2dbabb and aaaaaaaa only, got %+v", got)
 	}
 }
