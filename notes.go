@@ -23,40 +23,32 @@ func notesDir() string {
 	return filepath.Join(home, ".local", "share", "tick")
 }
 
-// loadNotes maps a session's first eight id characters to the text of every todo and note in the tick lists it wrote;
-// a list with no sessions field is that session's own, named claude-<id8>.
+// loadNotes maps a session's first eight id characters to the text of every todo and note in its tick list, which is
+// the one named claude-<id8>.
 func loadNotes(dir string) map[string][]string {
-	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	files, _ := filepath.Glob(filepath.Join(dir, "claude-*.json"))
 	out := map[string][]string{}
 	for _, f := range files {
+		id := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "claude-"), ".json")
+		if len(id) != 8 {
+			continue
+		}
 		b, err := os.ReadFile(f)
 		if err != nil {
 			continue
 		}
 		var l struct {
-			Sessions []string `json:"sessions"`
-			Entries  []struct {
+			Entries []struct {
 				Text string `json:"text"`
 			} `json:"entries"`
 		}
 		if json.Unmarshal(b, &l) != nil {
 			continue
 		}
-		if len(l.Sessions) == 0 {
-			id, ok := strings.CutPrefix(strings.TrimSuffix(filepath.Base(f), ".json"), "claude-")
-			if !ok || len(id) != 8 {
-				continue
-			}
-			l.Sessions = []string{id}
-		}
-		var texts []string
 		for _, e := range l.Entries {
 			if strings.TrimSpace(e.Text) != "" {
-				texts = append(texts, e.Text)
+				out[id] = append(out[id], e.Text)
 			}
-		}
-		for _, id := range l.Sessions {
-			out[id] = append(out[id], texts...)
 		}
 	}
 	return out

@@ -172,7 +172,7 @@ func TestMatchesScrollSurvivesRebuild(t *testing.T) {
 func TestTranscriptHitsIncludesTickNotes(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TICK_DIR", dir)
-	list := `{"slug":"claude-abcd1234","sessions":["abcd1234"],"entries":[{"id":"1","kind":"note","text":"Purpose: fix the Refresh Token race"},{"id":"2","kind":"todo","text":"PR 2841 opened"}]}`
+	list := `{"slug":"claude-abcd1234","entries":[{"id":"1","kind":"note","text":"Purpose: fix the Refresh Token race"},{"id":"2","kind":"todo","text":"PR 2841 opened"}]}`
 	if err := os.WriteFile(filepath.Join(dir, "claude-abcd1234.json"), []byte(list), 0o644); err != nil {
 		t.Fatal(err)
 	}
