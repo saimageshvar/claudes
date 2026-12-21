@@ -239,10 +239,7 @@ trimmed:
 	}
 
 	tag, tagSt := "claude", sPink.Bold(true)
-	switch {
-	case sn.Note:
-		tag, tagSt = "note", sGreen.Bold(true)
-	case sn.User:
+	if sn.User {
 		tag, tagSt = "you", sAccent.Bold(true)
 	}
 	var out []string

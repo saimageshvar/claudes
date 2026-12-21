@@ -169,10 +169,10 @@ func TestMatchesScrollSurvivesRebuild(t *testing.T) {
 	}
 }
 
-func TestTranscriptHitsIncludesTickNotes(t *testing.T) {
+func TestTranscriptSearchIgnoresOldTaskLists(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TICK_DIR", dir)
-	list := `{"slug":"claude-abcd1234","entries":[{"id":"1","kind":"note","text":"Purpose: fix the Refresh Token race"},{"id":"2","kind":"todo","text":"PR 2841 opened"}]}`
+	list := `{"slug":"claude-abcd1234","entries":[{"kind":"note","text":"Purpose: fix the Refresh Token race"}]}`
 	if err := os.WriteFile(filepath.Join(dir, "claude-abcd1234.json"), []byte(list), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -180,46 +180,7 @@ func TestTranscriptHitsIncludesTickNotes(t *testing.T) {
 	s.ID = "abcd1234-0000-0000-0000-000000000000"
 	missing := Session{ID: "abcd1234-1111", Path: filepath.Join(dir, "gone.jsonl")}
 	got := transcriptHits([]Session{s, missing}, "refresh token", func() bool { return false })
-	if len(got[0]) != 2 || !got[0][0].Note || got[0][1].Note {
-		t.Errorf("want the note first, then the transcript line, got %+v", got[0])
-	}
-	if len(got[1]) != 1 || !got[1][0].Note {
-		t.Errorf("notes should match even when the transcript is unreadable, got %+v", got[1])
-	}
-}
-
-func TestLoadNotesIncludesTheListDescription(t *testing.T) {
-	dir := t.TempDir()
-	list := `{"slug":"claude-abcd1234","description":"Waiting on QA\nbefore the PR is ready","entries":[{"id":"1","kind":"note","text":"a note"}]}`
-	if err := os.WriteFile(filepath.Join(dir, "claude-abcd1234.json"), []byte(list), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got := loadNotes(dir)["abcd1234"]
-	if len(got) != 2 || got[0] != "Waiting on QA\nbefore the PR is ready" {
-		t.Errorf("want the description first, then the note, got %q", got)
-	}
-}
-
-func TestNotesDirFallsBackToClaudeSettings(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("TICK_DIR", "")
-	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
-	os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(`{"env":{"TICK_DIR":"/x/todos"}}`), 0o644)
-	if got := notesDir(); got != "/x/todos" {
-		t.Errorf("notesDir = %q, want the settings.json TICK_DIR", got)
-	}
-}
-
-func TestLoadNotesKeysByListName(t *testing.T) {
-	dir := t.TempDir()
-	write := func(name, body string) { os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644) }
-	write("claude-8a2dbabb.json", `{"entries":[{"text":"Org admin listing fixes [Priya]"}]}`)
-	write("claude-aaaaaaaa.json", `{"sessions":["bbbbbbbb"],"entries":[{"text":"legacy"}]}`)
-	write("claude-short.json", `{"entries":[{"text":"bad name"}]}`)
-	write("global.json", `{"entries":[{"text":"unrelated"}]}`)
-	got := loadNotes(dir)
-	if len(got["8a2dbabb"]) != 1 || len(got["aaaaaaaa"]) != 1 || len(got) != 2 {
-		t.Errorf("want notes under 8a2dbabb and aaaaaaaa only, got %+v", got)
+	if len(got[0]) != 1 || got[0][0].Post != " is shared" || len(got[1]) != 0 {
+		t.Errorf("want only the transcript match, got %+v", got)
 	}
 }
